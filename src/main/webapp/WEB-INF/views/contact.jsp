@@ -1,0 +1,17 @@
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<!doctype html><html lang="en"><head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f7f8f4">
+    <meta name="description" content="Contact DataHive. Send a question or request to the workspace support desk.">
+    <title>Contact DataHive</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/redesign.css?v=20261127-chat-refine2">
+</head><body class="public-site">
+<%@ include file="fragments/public-header.jspf" %>
+<main class="public-interior">
+    <section class="public-interior-hero contact-hero"><div><span class="public-kicker">CONTACT DATAHIVE</span><h1>Tell us what you need.</h1><p>Questions, feedback, or something not working? Send a note to the help desk. You'll get a reference number to keep for follow-up.</p><div class="contact-hero-meta"><span><i>01</i> Tell us what happened</span><span><i>02</i> Receive a ticket reference</span><span><i>03</i> Admin tracks the request</span></div></div><div class="contact-hero-art" aria-hidden="true"><div class="contact-orbit"></div><div class="contact-envelope"><span>DH</span><i></i><i></i><i></i><strong>We're listening.</strong><small>DataHive support desk</small></div><span class="contact-spark contact-spark-one">DATA</span><span class="contact-spark contact-spark-two">*</span></div></section>
+    <div class="contact-layout"><section class="contact-info"><span class="public-kicker">HOW TO REACH US</span><h2>Start with a message.</h2><p>Use the form for product questions, account access, dataset uploads, or experiment results. A workspace administrator can review requests in the Support desk section of Admin.</p><div class="contact-info-card"><span class="contact-info-icon">HELP</span><div><strong>Need an answer right away?</strong><p>Browse setup instructions and common fixes in the Help desk.</p><a href="${pageContext.request.contextPath}/help">Open Help desk <b>></b></a></div></div><div class="contact-info-card"><span class="contact-info-icon contact-info-icon-soft">ID</span><div><strong>Already have a workspace?</strong><p>Sign in to keep your research and support request connected.</p><a href="${pageContext.request.contextPath}${signedIn ? '/app' : '/login'}"><c:choose><c:when test="${signedIn}">Return to workspace</c:when><c:otherwise>Go to sign in</c:otherwise></c:choose> <b>></b></a></div></div><div class="contact-privacy"><span>LOCK</span><p>Only share the details needed to understand your question. Never send passwords, access tokens, or private datasets in a support request.</p></div></section>
+        <section class="public-form-card"><div class="public-form-heading"><span class="public-kicker">SEND A REQUEST</span><h2>How can we help?</h2><p>Fields marked required help us route your request to the right person.</p></div><%@ include file="fragments/support-form.jspf" %></section></div>
+</main>
+<%@ include file="fragments/public-footer.jspf" %>
+</body></html>

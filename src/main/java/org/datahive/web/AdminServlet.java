@@ -10,11 +10,15 @@ import org.datahive.config.AppStorage;
 import org.datahive.dao.AdminDao;
 import org.datahive.dao.ActivityLogDao;
 import org.datahive.dao.ProjectDao;
+import org.datahive.dao.SupportDao;
+import org.datahive.dao.ExperimentDao;
 import org.datahive.model.Role;
 import org.datahive.model.Project;
 import org.datahive.model.ProjectMember;
+import org.datahive.model.TrainingExperiment;
 import org.datahive.model.User;
 import org.datahive.service.ActivityLogger;
+import org.datahive.service.TrainingService;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,6 +36,8 @@ public final class AdminServlet extends HttpServlet {
     private final AdminDao adminDao = new AdminDao();
     private final ProjectDao projectDao = new ProjectDao();
     private final ActivityLogDao activityLogDao = new ActivityLogDao();
+    private final SupportDao supportDao = new SupportDao();
+    private final ExperimentDao experimentDao = new ExperimentDao();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -75,6 +81,60 @@ public final class AdminServlet extends HttpServlet {
             if ("activity".equals(tab)) {
                 request.setAttribute("adminActivities", activityLogDao.latest(100));
             }
+            if ("operations".equals(tab)) {
+                List<TrainingExperiment> allRuns = experimentDao.listVisible(user);
+                request.setAttribute("operationRunCount", allRuns.size());
+                request.setAttribute("operationQueuedCount", countRuns(allRuns, "QUEUED"));
+                request.setAttribute("operationRunningCount", countRuns(allRuns, "RUNNING"));
+                request.setAttribute("operationCompletedCount", countRuns(allRuns, "COMPLETED"));
+                request.setAttribute("operationFailedCount", countRuns(allRuns, "FAILED"));
+
+                String runStatus = request.getParameter("runStatus");
+                if (!ListTabs.isRunStatus(runStatus)) runStatus = "ALL";
+                String runQuery = request.getParameter("q");
+                if (runQuery == null) runQuery = "";
+                runQuery = runQuery.strip();
+                if (runQuery.length() > 100) runQuery = runQuery.substring(0, 100);
+                final String filterStatus = runStatus;
+                final String filterQuery = runQuery.toLowerCase(Locale.ROOT);
+                List<TrainingExperiment> matchingRuns = allRuns.stream()
+                        .filter(run -> "ALL".equals(filterStatus) || filterStatus.equals(run.getStatus()))
+                        .filter(run -> filterQuery.isEmpty()
+                                || containsIgnoreCase(run.getName(), filterQuery)
+                                || containsIgnoreCase(run.getProjectTitle(), filterQuery)
+                                || containsIgnoreCase(run.getCreatedBy(), filterQuery)
+                                || containsIgnoreCase(run.getModelName(), filterQuery)
+                                || containsIgnoreCase(run.getDatasetName(), filterQuery))
+                        .toList();
+                if ("csv".equals(request.getParameter("export"))) {
+                    writeTrainingRunsCsv(matchingRuns, response);
+                    return;
+                }
+                List<TrainingExperiment> visibleRuns = matchingRuns.stream().limit(50).toList();
+                request.setAttribute("operationRuns", visibleRuns);
+                request.setAttribute("operationRunStatus", runStatus);
+                request.setAttribute("operationRunQuery", runQuery);
+                TrainingService trainingService = TrainingService.from(getServletContext());
+                request.setAttribute("operationWorkers", trainingService == null
+                        ? 0 : trainingService.activeWorkerCount());
+                request.setAttribute("operationQueuedTasks", trainingService == null
+                        ? 0 : trainingService.queuedTaskCount());
+                String selectedRunId = request.getParameter("viewRun");
+                if (selectedRunId != null && !selectedRunId.isBlank()) {
+                    try {
+                        TrainingExperiment selectedRun = experimentDao.findVisible(
+                                positiveId(selectedRunId), user);
+                        if (selectedRun == null) {
+                            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Training run not found");
+                            return;
+                        }
+                        request.setAttribute("selectedOperationRun", selectedRun);
+                    } catch (NumberFormatException exception) {
+                        response.sendError(HttpServletResponse.SC_NOT_FOUND, "Training run not found");
+                        return;
+                    }
+                }
+            }
 
             List<org.datahive.model.UsageBucket> rawUsage = "usage".equals(tab)
                     ? adminDao.usageByMonth(usageRange.from(), usageRange.to())
@@ -104,6 +164,8 @@ public final class AdminServlet extends HttpServlet {
             request.setAttribute("usageToday", today.toString());
             request.setAttribute("activeUserCount", adminDao.countActiveUsers());
             request.setAttribute("activeResourceCount", adminDao.countActiveResources());
+            request.setAttribute("supportOpenCount", supportDao.countOpen());
+            if ("support".equals(tab)) request.setAttribute("supportRequests", supportDao.listLatest());
             request.getRequestDispatcher("/WEB-INF/views/admin.jsp")
                     .forward(request, response);
         } catch (SQLException exception) {
@@ -139,6 +201,7 @@ public final class AdminServlet extends HttpServlet {
                 case "deleteProject" -> deleteProject(request, response, actor);
                 case "addProjectMember" -> updateProjectMember(request, response, actor, true);
                 case "removeProjectMember" -> updateProjectMember(request, response, actor, false);
+                case "updateSupportStatus" -> updateSupportStatus(request, response, actor);
                 default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                         "Unknown administration action");
             }
@@ -367,6 +430,20 @@ public final class AdminServlet extends HttpServlet {
         response.sendRedirect(request.getContextPath() + "/admin?tab=projects&notice=team-updated");
     }
 
+    private void updateSupportStatus(HttpServletRequest request, HttpServletResponse response,
+                                     User actor) throws SQLException, IOException {
+        long id = positiveId(request.getParameter("requestId"));
+        String status = clean(request.getParameter("status")).toUpperCase(Locale.ROOT);
+        if (!ListTabs.isSupportStatus(status)) throw new IllegalArgumentException("Invalid support status");
+        if (!supportDao.updateStatus(id, status, actor.getId())) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Support request not found");
+            return;
+        }
+        ActivityLogger.record(actor, "SUPPORT_STATUS_CHANGED", "SupportRequest", id,
+                "Updated a support request to " + status.replace('_', ' ').toLowerCase(Locale.ROOT) + ".");
+        response.sendRedirect(request.getContextPath() + "/admin?tab=support&notice=support-updated");
+    }
+
     private static ResourceValues readResource(HttpServletRequest request) {
         String name = clean(request.getParameter("name"));
         String type = clean(request.getParameter("type"))
@@ -481,6 +558,30 @@ public final class AdminServlet extends HttpServlet {
         }
     }
 
+    private static void writeTrainingRunsCsv(List<TrainingExperiment> runs, HttpServletResponse response)
+            throws IOException {
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=\"datahive-training-runs.csv\"");
+        var writer = response.getWriter();
+        writer.println("run_id,experiment,project,researcher,dataset,model,target,status,progress,accuracy,f1,created_at");
+        for (TrainingExperiment run : runs) {
+            writer.printf(Locale.ROOT, "%d,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s%n",
+                    run.getRunId(), csvCell(run.getName()), csvCell(run.getProjectTitle()),
+                    csvCell(run.getCreatedBy()), csvCell(run.getDatasetName()), csvCell(run.getModelName()),
+                    csvCell(run.getTargetColumn()), csvCell(run.getStatus()), run.getProgress(),
+                    csvCell(Double.isFinite(run.getAccuracy()) ? Double.toString(run.getAccuracy()) : ""),
+                    csvCell(Double.isFinite(run.getF1()) ? Double.toString(run.getF1()) : ""),
+                    csvCell(run.getCreatedAt()));
+        }
+    }
+
+    private static String csvCell(String value) {
+        String safe = value == null ? "" : value;
+        if (!safe.isEmpty() && "=+-@\t\r".indexOf(safe.charAt(0)) >= 0) safe = "'" + safe;
+        return "\"" + safe.replace("\"", "\"\"") + "\"";
+    }
+
     private record UsageRange(LocalDate from, LocalDate to, String error) { }
 
     private static String initials(String name) {
@@ -489,6 +590,14 @@ public final class AdminServlet extends HttpServlet {
         return (parts[0].substring(0, 1)
                 + (parts.length > 1 ? parts[parts.length - 1].substring(0, 1) : ""))
                 .toUpperCase(Locale.ROOT);
+    }
+
+    private static long countRuns(List<TrainingExperiment> runs, String status) {
+        return runs.stream().filter(run -> status.equals(run.getStatus())).count();
+    }
+
+    private static boolean containsIgnoreCase(String value, String query) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(query);
     }
 
     private record ResourceValues(String name, String type, double capacity,
@@ -500,7 +609,18 @@ public final class AdminServlet extends HttpServlet {
         private static boolean isKnown(String tab) {
             return "overview".equals(tab) || "users".equals(tab)
                     || "resources".equals(tab) || "usage".equals(tab)
-                    || "projects".equals(tab) || "activity".equals(tab);
+                    || "projects".equals(tab) || "activity".equals(tab) || "support".equals(tab)
+                    || "operations".equals(tab);
+        }
+
+        private static boolean isRunStatus(String status) {
+            return "ALL".equals(status) || "QUEUED".equals(status)
+                    || "RUNNING".equals(status) || "COMPLETED".equals(status)
+                    || "FAILED".equals(status);
+        }
+
+        private static boolean isSupportStatus(String status) {
+            return "OPEN".equals(status) || "IN_PROGRESS".equals(status) || "RESOLVED".equals(status);
         }
 
         private static boolean isResourceType(String type) {

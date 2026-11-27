@@ -1,0 +1,10 @@
+<section class="compute-monitor panel" data-compute-monitor data-endpoint="${pageContext.request.contextPath}/compute-status" aria-labelledby="compute-monitor-title">
+    <div class="compute-monitor-heading"><div><p class="eyebrow">AUTODETECTED LOCAL HARDWARE</p><h2 id="compute-monitor-title">Compute and memory</h2><p>Live resource use from the machine running this DataHive server.</p></div><span class="compute-live"><i></i> Refreshes every 5 sec</span></div>
+    <div class="compute-monitor-grid">
+        <article><span class="compute-monitor-icon">CPU</span><div><small>PROCESSOR</small><strong data-compute-cpu>Detecting...</strong><span data-compute-cpu-usage>Usage unavailable</span><div class="compute-meter"><i data-compute-cpu-meter></i></div></div></article>
+        <article><span class="compute-monitor-icon">RAM</span><div><small>SYSTEM MEMORY</small><strong data-compute-ram>Detecting...</strong><span data-compute-ram-usage>Usage unavailable</span><div class="compute-meter"><i data-compute-ram-meter></i></div></div></article>
+        <article><span class="compute-monitor-icon">GPU</span><div><small>OPENCL DEVICE</small><strong data-compute-gpu>Detecting...</strong><span data-compute-gpu-memory>Checking device memory</span><div class="compute-meter compute-meter-neutral"><i data-compute-gpu-meter></i></div></div></article>
+        <article><span class="compute-monitor-icon">JVM</span><div><small>DATAHIVE PROCESS</small><strong data-compute-heap>Detecting...</strong><span data-compute-heap-usage>Heap use</span><div class="compute-meter"><i data-compute-heap-meter></i></div></div></article>
+    </div>
+    <p class="compute-monitor-foot" data-compute-note>GPU memory capacity is driver-reported. GPU utilization depends on whether the OpenCL driver exposes it.</p>
+</section>

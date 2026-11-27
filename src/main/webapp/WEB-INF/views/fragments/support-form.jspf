@@ -1,0 +1,23 @@
+<c:if test="${not empty param.sent}"><div class="support-success" role="status"><span class="support-success-icon" aria-hidden="true">OK</span><div><strong>Your request is in the help desk.</strong><p>Save this reference for follow-up: <b><c:out value="${param.sent}"/></b>. A workspace administrator can review it from Admin > Support desk.</p></div></div></c:if>
+<c:if test="${not empty formError}"><div class="support-error" role="alert"><c:out value="${formError}"/></div></c:if>
+<form class="support-form" method="post" action="${pageContext.request.contextPath}${currentPage eq 'help' ? '/help' : '/contact'}" accept-charset="UTF-8">
+    <input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"/>
+    <div class="support-honeypot" aria-hidden="true"><label>Leave this field blank<input type="text" name="website" tabindex="-1" autocomplete="off"/></label></div>
+    <div class="support-form-grid">
+        <label>Your name<input type="text" name="name" value="<c:out value='${name}'/>" autocomplete="name" required minlength="2" maxlength="120" placeholder="Name"/></label>
+        <label>Email address<input type="email" name="email" value="<c:out value='${email}'/>" autocomplete="email" required maxlength="190" placeholder="you@organization.org"/></label>
+        <label class="support-field-full">What can we help with?
+            <select name="category" required>
+                <option value="">Choose a topic</option>
+                <option value="ACCOUNT" <c:if test="${category eq 'ACCOUNT'}">selected</c:if>>Account and access</option>
+                <option value="DATASETS" <c:if test="${category eq 'DATASETS'}">selected</c:if>>Datasets and uploads</option>
+                <option value="EXPERIMENTS" <c:if test="${category eq 'EXPERIMENTS'}">selected</c:if>>Experiments and results</option>
+                <option value="BILLING" <c:if test="${category eq 'BILLING'}">selected</c:if>>Resources and usage</option>
+                <option value="OTHER" <c:if test="${category eq 'OTHER'}">selected</c:if>>Feedback and improvement ideas</option>
+            </select>
+        </label>
+        <label class="support-field-full">Subject<input type="text" name="subject" value="<c:out value='${subject}'/>" required minlength="4" maxlength="180" placeholder="A short summary"/></label>
+        <label class="support-field-full">How can we help?<textarea name="message" rows="6" required minlength="12" maxlength="4000" placeholder="Include the page or workflow involved and what you expected to happen."><c:out value="${message}"/></textarea><small>Do not include passwords, private keys, or sensitive research data.</small></label>
+    </div>
+    <div class="support-form-actions"><p>We will create a reference number so the workspace admin can track this request.</p><button class="public-button" type="submit">Send support request <span aria-hidden="true"></span></button></div>
+</form>
