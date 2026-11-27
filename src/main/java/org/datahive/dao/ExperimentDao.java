@@ -12,9 +12,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +20,7 @@ public final class ExperimentDao {
         List<Long> interrupted = new ArrayList<>();
         try (Connection connection = Database.getConnection();
              PreparedStatement statement = connection.prepareStatement(
-                     "SELECT id FROM training_runs WHERE status IN ('QUEUED', 'RUNNING') AND remote_job_id IS NULL");
+                     "SELECT id FROM training_runs WHERE status IN ('QUEUED', 'RUNNING')");
              ResultSet result = statement.executeQuery()) {
             while (result.next()) interrupted.add(result.getLong(1));
         }
@@ -86,113 +83,10 @@ public final class ExperimentDao {
         }
     }
 
-    public void prepareRemoteRun(long runId, String callbackTokenHash) throws SQLException {
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "UPDATE training_runs SET status='RUNNING', progress_percent=8, started_at=CURRENT_TIMESTAMP, " +
-                             "callback_token_hash=? WHERE id=? AND status='QUEUED'")) {
-            statement.setString(1, callbackTokenHash);
-            statement.setLong(2, runId);
-            if (statement.executeUpdate() != 1) throw new SQLException("Remote run is no longer queued");
-        }
-        addLog(runId, "Private remote training is preparing an isolated Hugging Face dataset repository.");
-    }
-
-    public void markRemoteSubmitted(long runId, String jobId, String jobUrl, String datasetRepo) throws SQLException {
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "UPDATE training_runs SET remote_job_id=?, remote_job_url=?, progress_percent=15 " +
-                             "WHERE id=? AND status='RUNNING'")) {
-            statement.setString(1, jobId);
-            statement.setString(2, jobUrl);
-            statement.setLong(3, runId);
-            statement.executeUpdate();
-        }
-        addLog(runId, "Hugging Face Job " + safeLog(jobId) + " submitted. Private dataset: " + safeLog(datasetRepo) + ".");
-    }
-
-    public boolean completeRemote(long runId, String callbackToken, double accuracy, double precision,
-                                  double recall, double f1, String classSummary, int trainRows,
-                                  int testRows, double elapsedSeconds,
-                                  TrainingEvaluation evaluation) throws SQLException {
-        String expectedHash = sha256(callbackToken);
-        try (Connection connection = Database.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                long projectId;
-                long userId;
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "SELECT e.project_id,e.created_by FROM training_runs tr JOIN experiments e " +
-                                "ON e.id=tr.experiment_id WHERE tr.id=? AND tr.status='RUNNING' " +
-                                "AND tr.callback_token_hash=?")) {
-                    statement.setLong(1, runId);
-                    statement.setString(2, expectedHash);
-                    try (ResultSet result = statement.executeQuery()) {
-                        if (!result.next()) { connection.rollback(); return false; }
-                        projectId = result.getLong(1);
-                        userId = result.getLong(2);
-                    }
-                }
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "UPDATE training_runs SET status='COMPLETED',progress_percent=100,finished_at=CURRENT_TIMESTAMP," +
-                                "callback_token_hash=NULL WHERE id=? AND status='RUNNING' AND callback_token_hash=?")) {
-                    statement.setLong(1, runId);
-                    statement.setString(2, expectedHash);
-                    if (statement.executeUpdate() != 1) { connection.rollback(); return false; }
-                }
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "INSERT INTO run_metrics (training_run_id,metric_name,metric_value) VALUES (?,?,?)")) {
-                    addMetric(statement, runId, "accuracy", accuracy);
-                    addMetric(statement, runId, "precision", precision);
-                    addMetric(statement, runId, "recall", recall);
-                    addMetric(statement, runId, "f1", f1);
-                    statement.executeBatch();
-                }
-                persistEvaluation(connection, runId, evaluation);
-                addLog(connection, runId, "INFO", "Remote holdout results: accuracy " + percent(accuracy) +
-                        ", F1 " + percent(f1) + ". Classification summary: '" + safeLog(classSummary) +
-                        "'. Train rows: " + trainRows + "; test rows: " + testRows + ".");
-                try (PreparedStatement statement = connection.prepareStatement(
-                        "INSERT INTO usage_records (project_id,user_id,usage_type,amount) " +
-                                "VALUES (?,?,'COMPUTE_SECONDS',?)")) {
-                    statement.setLong(1, projectId);
-                    statement.setLong(2, userId);
-                    statement.setDouble(3, Math.max(0.01, elapsedSeconds));
-                    statement.executeUpdate();
-                }
-                connection.commit();
-                return true;
-            } catch (SQLException | RuntimeException exception) { connection.rollback(); throw exception; }
-            finally { connection.setAutoCommit(true); }
-        }
-    }
-
-    public boolean failRemote(long runId, String callbackToken, String message) throws SQLException {
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(
-                     "UPDATE training_runs SET status='FAILED',finished_at=CURRENT_TIMESTAMP,error_message=?," +
-                             "callback_token_hash=NULL WHERE id=? AND status='RUNNING' AND callback_token_hash=?")) {
-            String safe = safeLog(message);
-            statement.setString(1, safe.length() > 2000 ? safe.substring(0, 2000) : safe);
-            statement.setLong(2, runId);
-            statement.setString(3, sha256(callbackToken));
-            if (statement.executeUpdate() != 1) return false;
-        }
-        addLog(runId, "Remote training failed: " + safeLog(message));
-        return true;
-    }
-
     private static void addLog(long runId, String message) throws SQLException {
         try (Connection connection = Database.getConnection()) {
             addLog(connection, runId, "INFO", message);
         }
-    }
-
-    private static String sha256(String value) {
-        try {
-            byte[] bytes = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(bytes);
-        } catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
     }
 
     public List<TrainingExperiment> listVisible(User user) throws SQLException {
@@ -225,9 +119,9 @@ public final class ExperimentDao {
             }
             return new TrainingExperiment(base.getId(), base.getRunId(), base.getProjectId(), base.getProjectTitle(),
                     base.getDatasetName(), base.getName(), base.getModelName(), base.getTargetColumn(),
-                    base.getEpochs(), base.getLearningRate(),
+                    base.getEpochs(), base.getLearningRate(), base.getParametersJson(),
                     base.getStatus(), base.getProgress(), base.getCreatedBy(), base.getCreatedById(), base.getAccuracy(),
-                    base.getPrecision(), base.getRecall(), base.getF1(), base.getCreatedAt(), base.getRemoteJobUrl(),
+                    base.getPrecision(), base.getRecall(), base.getF1(), base.getCreatedAt(),
                     loadEvaluation(connection, runId), loadLogs(connection, runId));
         }
     }
@@ -285,7 +179,7 @@ public final class ExperimentDao {
 
     public void complete(long runId, long projectId, long userId, double elapsedSeconds,
                          double accuracy, double precision, double recall, double f1,
-                         String positiveClass, int trainRows, int testRows,
+                         String positiveClass, int trainRows, int testRows, long parameterCount,
                          TrainingEvaluation evaluation) throws SQLException {
         try (Connection connection = Database.getConnection()) {
             connection.setAutoCommit(false);
@@ -307,6 +201,11 @@ public final class ExperimentDao {
                 persistEvaluation(connection, runId, evaluation);
                 addLog(connection, runId, "INFO", "Holdout results: accuracy " + percent(accuracy) + ", F1 " + percent(f1) +
                         ". Classification summary: '" + safeLog(positiveClass) + "'. Train rows: " + trainRows + "; test rows: " + testRows + ".");
+                addLog(connection, runId, "INFO", "Model footprint: " + Math.max(0, parameterCount) + " parameters. Logistic regression counts feature weights and bias; trees count split thresholds and leaf class scores.");
+                double rowsPerSecond = (trainRows + (double) testRows) / Math.max(0.001, elapsedSeconds);
+                addLog(connection, runId, "INFO", String.format(java.util.Locale.ROOT,
+                        "End-to-end training efficiency: %.2f rows/second across %d rows in %.2f seconds.",
+                        rowsPerSecond, trainRows + testRows, elapsedSeconds));
                 try (PreparedStatement statement = connection.prepareStatement(
                         "INSERT INTO usage_records (resource_id, project_id, user_id, usage_type, amount) " +
                                 "VALUES ((SELECT MIN(id) FROM resources WHERE resource_type = 'COMPUTE' " +
@@ -327,7 +226,7 @@ public final class ExperimentDao {
             connection.setAutoCommit(false);
             try {
                 try (PreparedStatement statement = connection.prepareStatement(
-                    "UPDATE training_runs SET status = 'FAILED', finished_at = CURRENT_TIMESTAMP, error_message = ?, callback_token_hash = NULL " +
+                    "UPDATE training_runs SET status = 'FAILED', finished_at = CURRENT_TIMESTAMP, error_message = ? " +
                                 "WHERE id = ? AND status IN ('QUEUED', 'RUNNING')")) {
                     String safe = safeLog(message);
                     statement.setString(1, safe.length() > 2000 ? safe.substring(0, 2000) : safe);
@@ -344,12 +243,12 @@ public final class ExperimentDao {
     private static String selectFrom(boolean admin) {
         return "SELECT e.id, tr.id AS run_id, e.project_id, p.title AS project_title, " +
                 "COALESCE(d.name, '(dataset removed)') AS dataset_name, e.name, e.model_name, e.target_column, " +
-                "e.epochs, e.learning_rate, " +
+                "e.epochs, e.learning_rate, e.parameters_json, " +
                 "tr.status, tr.progress_percent, u.full_name AS created_by, e.created_by AS created_by_id, " +
                 "MAX(CASE WHEN rm.metric_name = 'accuracy' THEN rm.metric_value END) AS accuracy, " +
                 "MAX(CASE WHEN rm.metric_name = 'precision' THEN rm.metric_value END) AS metric_precision, " +
                 "MAX(CASE WHEN rm.metric_name = 'recall' THEN rm.metric_value END) AS recall, " +
-                "MAX(CASE WHEN rm.metric_name = 'f1' THEN rm.metric_value END) AS f1, tr.created_at, tr.remote_job_url " +
+                "MAX(CASE WHEN rm.metric_name = 'f1' THEN rm.metric_value END) AS f1, tr.created_at " +
                 "FROM training_runs tr JOIN experiments e ON e.id = tr.experiment_id " +
                 "JOIN projects p ON p.id = e.project_id LEFT JOIN datasets d ON d.id = e.dataset_id " +
                 "JOIN users u ON u.id = e.created_by LEFT JOIN run_metrics rm ON rm.training_run_id = tr.id " +
@@ -358,8 +257,8 @@ public final class ExperimentDao {
 
     private static String visibleWhere(boolean admin) { return admin ? "" : "WHERE pm.user_id = ? "; }
     private static String groupBy() {
-        return "GROUP BY e.id, tr.id, e.project_id, p.title, d.name, e.name, e.model_name, e.target_column, e.epochs, e.learning_rate, " +
-                "tr.status, tr.progress_percent, u.full_name, e.created_by, tr.created_at, tr.remote_job_url ";
+        return "GROUP BY e.id, tr.id, e.project_id, p.title, d.name, e.name, e.model_name, e.target_column, e.epochs, e.learning_rate, e.parameters_json, " +
+                "tr.status, tr.progress_percent, u.full_name, e.created_by, tr.created_at ";
     }
 
     private static List<RunLog> loadLogs(Connection connection, long runId) throws SQLException {
@@ -408,6 +307,19 @@ public final class ExperimentDao {
             classStatement.executeBatch();
             cellStatement.executeBatch();
         }
+        try (PreparedStatement predictionStatement = connection.prepareStatement(
+                "INSERT INTO run_test_predictions (training_run_id,case_number,actual_label,predicted_label,confidence) VALUES (?,?,?,?,?)")) {
+            for (TrainingEvaluation.TestPrediction testCase : evaluation.getTestCases()) {
+                predictionStatement.setLong(1, runId);
+                predictionStatement.setInt(2, testCase.caseNumber());
+                predictionStatement.setString(3, testCase.actualLabel());
+                predictionStatement.setString(4, testCase.predictedLabel());
+                if (Double.isFinite(testCase.confidence())) predictionStatement.setDouble(5, testCase.confidence());
+                else predictionStatement.setNull(5, java.sql.Types.DOUBLE);
+                predictionStatement.addBatch();
+            }
+            predictionStatement.executeBatch();
+        }
     }
 
     private static TrainingEvaluation loadEvaluation(Connection connection, long runId) throws SQLException {
@@ -444,7 +356,20 @@ public final class ExperimentDao {
                 }
             }
         }
-        return TrainingEvaluation.restore(labels, matrix, trainRows, testRows, baseline);
+        List<TrainingEvaluation.TestPrediction> testCases = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT case_number,actual_label,predicted_label,confidence FROM run_test_predictions WHERE training_run_id=? ORDER BY case_number")) {
+            statement.setLong(1, runId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    double confidence = result.getDouble("confidence");
+                    if (result.wasNull()) confidence = Double.NaN;
+                    testCases.add(new TrainingEvaluation.TestPrediction(result.getInt("case_number"),
+                            result.getString("actual_label"), result.getString("predicted_label"), confidence));
+                }
+            }
+        }
+        return TrainingEvaluation.restore(labels, matrix, trainRows, testRows, baseline, testCases);
     }
 
     private static void addLog(Connection connection, long runId, String level, String message) throws SQLException {
@@ -485,9 +410,9 @@ public final class ExperimentDao {
         return new TrainingExperiment(result.getLong("id"), result.getLong("run_id"), result.getLong("project_id"),
                 result.getString("project_title"), result.getString("dataset_name"), result.getString("name"),
                 result.getString("model_name"), result.getString("target_column"), result.getInt("epochs"),
-                result.getDouble("learning_rate"), result.getString("status"),
+                result.getDouble("learning_rate"), result.getString("parameters_json"), result.getString("status"),
                 result.getInt("progress_percent"), result.getString("created_by"), result.getLong("created_by_id"), accuracy, precision, recall, f1,
-                result.getString("created_at"), result.getString("remote_job_url"), null, logs);
+                result.getString("created_at"), null, logs);
     }
     private static String percent(double value) { return new java.text.DecimalFormat("0.0%").format(value); }
     private static String safeLog(String value) {

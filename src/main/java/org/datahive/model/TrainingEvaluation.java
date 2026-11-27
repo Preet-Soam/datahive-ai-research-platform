@@ -15,10 +15,12 @@ public final class TrainingEvaluation {
     private final List<String> labels;
     private final List<ClassMetric> classes;
     private final List<MatrixRow> matrixRows;
+    private final List<TestPrediction> testCases;
 
     private TrainingEvaluation(int trainRows, int testRows, double accuracy, double macroPrecision,
                                double macroRecall, double macroF1, double baselineAccuracy,
-                               List<String> labels, List<ClassMetric> classes, List<MatrixRow> matrixRows) {
+                               List<String> labels, List<ClassMetric> classes, List<MatrixRow> matrixRows,
+                               List<TestPrediction> testCases) {
         this.trainRows = trainRows;
         this.testRows = testRows;
         this.accuracy = accuracy;
@@ -29,11 +31,19 @@ public final class TrainingEvaluation {
         this.labels = List.copyOf(labels);
         this.classes = List.copyOf(classes);
         this.matrixRows = List.copyOf(matrixRows);
+        this.testCases = List.copyOf(testCases);
     }
 
     /** Builds class metrics and baseline performance using train-only class frequencies. */
     public static TrainingEvaluation from(List<String> labels, long[][] confusion,
                                           int[] trainingClassCounts, int trainRows, int testRows) {
+        return from(labels, confusion, trainingClassCounts, trainRows, testRows, List.of());
+    }
+
+    /** Includes a bounded sample of predictions from the held-out rows for direct model inspection. */
+    public static TrainingEvaluation from(List<String> labels, long[][] confusion,
+                                          int[] trainingClassCounts, int trainRows, int testRows,
+                                          List<TestPrediction> testCases) {
         if (labels == null || labels.isEmpty() || labels.size() > 20 || confusion == null ||
                 confusion.length != labels.size() || trainingClassCounts == null ||
                 trainingClassCounts.length != labels.size() || trainRows < 1 || testRows < 1) {
@@ -83,23 +93,33 @@ public final class TrainingEvaluation {
             f1Sum += f1;
         }
         if (observedTestRows != testRows) throw new IllegalArgumentException("Confusion matrix total does not match the holdout size");
+        List<TestPrediction> savedCases = testCases == null ? List.of() : testCases.stream().limit(100).toList();
+        for (TestPrediction testCase : savedCases) {
+            if (testCase == null || !uniqueLabels.contains(testCase.actualLabel()) ||
+                    !uniqueLabels.contains(testCase.predictedLabel()) || testCase.caseNumber() < 1 ||
+                    !Double.isNaN(testCase.confidence()) && (!Double.isFinite(testCase.confidence()) ||
+                            testCase.confidence() < 0 || testCase.confidence() > 1)) {
+                throw new IllegalArgumentException("Invalid saved test case");
+            }
+        }
         double count = labels.size();
         return new TrainingEvaluation(trainRows, testRows, correct / (double) testRows,
                 precisionSum / count, recallSum / count, f1Sum / count,
-                baselineCorrect / (double) testRows, labels, classes, matrixRows);
+                baselineCorrect / (double) testRows, labels, classes, matrixRows, savedCases);
     }
 
     public static TrainingEvaluation restore(List<String> labels, long[][] confusion,
-                                             int trainRows, int testRows, double baselineAccuracy) {
+                                             int trainRows, int testRows, double baselineAccuracy,
+                                             List<TestPrediction> testCases) {
         int[] placeholderCounts = new int[labels.size()];
         placeholderCounts[0] = 1;
-        TrainingEvaluation calculated = from(labels, confusion, placeholderCounts, trainRows, testRows);
+        TrainingEvaluation calculated = from(labels, confusion, placeholderCounts, trainRows, testRows, testCases);
         if (!Double.isFinite(baselineAccuracy) || baselineAccuracy < 0 || baselineAccuracy > 1) {
             throw new IllegalArgumentException("Invalid saved baseline score");
         }
         return new TrainingEvaluation(trainRows, testRows, calculated.accuracy,
                 calculated.macroPrecision, calculated.macroRecall, calculated.macroF1,
-                baselineAccuracy, calculated.labels, calculated.classes, calculated.matrixRows);
+                baselineAccuracy, calculated.labels, calculated.classes, calculated.matrixRows, calculated.testCases);
     }
 
     private static double ratio(long numerator, long denominator) {
@@ -123,6 +143,8 @@ public final class TrainingEvaluation {
     public List<String> getLabels() { return labels; }
     public List<ClassMetric> getClasses() { return classes; }
     public List<MatrixRow> getMatrixRows() { return matrixRows; }
+    public List<TestPrediction> getTestCases() { return testCases; }
+    public int getTestCasesShown() { return testCases.size(); }
 
     private static String percent(double value) {
         return new java.text.DecimalFormat("0.0%", java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT))
@@ -170,5 +192,10 @@ public final class TrainingEvaluation {
         private MatrixCell(long count, boolean correct) { this.count = count; this.correct = correct; }
         public long getCount() { return count; }
         public boolean isCorrect() { return correct; }
+    }
+
+    public record TestPrediction(int caseNumber, String actualLabel, String predictedLabel, double confidence) {
+        public boolean isCorrect() { return actualLabel.equals(predictedLabel); }
+        public String getConfidencePercent() { return Double.isFinite(confidence) ? percent(confidence) : "-"; }
     }
 }
