@@ -33,7 +33,7 @@ public final class GoogleAuthServlet extends HttpServlet {
         String nonce = session == null ? null : (String) session.getAttribute("googleNonce");
         if (csrf == null || !csrf.equals(request.getParameter("csrfToken")) || nonce == null ||
                 !("login".equals(mode) || "continue".equals(mode) || "register".equals(mode))) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "The Google sign-in form expired. Reload and try again.");
+            response.sendRedirect(request.getContextPath() + "/login?error=expired");
             return;
         }
         session.removeAttribute("googleNonce");

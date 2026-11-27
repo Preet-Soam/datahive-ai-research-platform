@@ -50,11 +50,14 @@ public final class GoogleIdTokenVerifier {
             String subject = stringField(claims, "sub");
             String nonce = stringField(claims, "nonce");
             long expiration = longField(claims, "exp");
+            long issuedAt = longField(claims, "iat");
+            long now = Instant.now().getEpochSecond();
             if (!("accounts.google.com".equals(issuer) || "https://accounts.google.com".equals(issuer)) ||
                     !expectedAudience.equals(audience) || !"true".equals(stringField(claims, "email_verified")) ||
                     expectedNonce == null || !expectedNonce.equals(nonce) || subject == null || subject.isBlank() ||
                     email == null || !email.matches("(?i)^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$") ||
-                    expiration <= Instant.now().getEpochSecond() || expiration > Instant.now().plusSeconds(3600).getEpochSecond()) return null;
+                    issuedAt <= 0 || issuedAt > now + 300 || expiration <= now || expiration <= issuedAt ||
+                    expiration - issuedAt > 3600) return null;
             return new GoogleIdentity(name == null ? "" : name, email.trim().toLowerCase(java.util.Locale.ROOT), subject);
         } catch (Exception exception) {
             return null;

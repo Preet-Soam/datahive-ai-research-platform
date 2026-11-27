@@ -47,7 +47,7 @@ public final class LoginServlet extends HttpServlet {
         String expectedToken = session == null ? null : (String) session.getAttribute(AuthFilter.CSRF_SESSION_KEY);
         String submittedToken = request.getParameter("csrfToken");
         if (expectedToken == null || submittedToken == null || !expectedToken.equals(submittedToken)) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "The sign-in form expired. Reload and try again.");
+            response.sendRedirect(request.getContextPath() + "/login?error=expired");
             return;
         }
 
