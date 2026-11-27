@@ -1,4 +1,52 @@
 document.addEventListener("DOMContentLoaded", () => {
+    const iconShapes = {
+        users: '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3.1 2.3-4.7 5.5-4.7s5 1.6 5.5 4.7M16 5.5a2.7 2.7 0 0 1 0 5.2M17 14.5c1.9.5 3 2 3.5 4.5"',
+        folder: '<path d="M3 6.5h6l2 2h10v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M3 9h18"',
+        database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"',
+        cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"',
+        chart: '<path d="M3 19V5m0 14h18M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"',
+        activity: '<path d="M3 12h4l2.2-6 4.1 12 2.2-6H21"',
+        list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".7"/><circle cx="4.5" cy="12" r=".7"/><circle cx="4.5" cy="18" r=".7"',
+        alert: '<path d="m12 3 9 16H3z"/><path d="M12 9v4m0 3v.1"',
+        clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"',
+        shield: '<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m8.5 12 2.2 2.2 4.8-5"',
+        table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10m6-10v10"',
+        file: '<path d="M6 3h8l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 13h8m-8 4h8"',
+        sparkle: '<path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8zM19 15l1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z"',
+        check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"'
+    };
+    const iconAliases = { U: "users", P: "folder", PR: "folder", R: "cpu", D: "database", DS: "database", T: "activity", E: "chart", EV: "chart", ML: "chart", AI: "sparkle", RN: "activity", Q: "list", "!": "alert", C: "clock", S: "database", CO: "shield", DT: "file", RW: "table", FX: "file", OK: "check" };
+    document.querySelectorAll(".metric-icon, .summary-icon, .research-metric-icon, .lab-summary-icon").forEach((icon) => {
+        const shape = iconShapes[iconAliases[icon.textContent.trim()]];
+        if (!shape) return;
+        icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${shape}</svg>`;
+        icon.setAttribute("aria-hidden", "true");
+    });
+
+    const topbar = document.querySelector(".topbar");
+    const sidebarHome = document.querySelector(".sidebar-brand");
+    const breadcrumbs = topbar?.querySelector(".breadcrumbs");
+    if (topbar && sidebarHome && breadcrumbs && !topbar.querySelector(".site-top-nav")) {
+        const appRoot = new URL(sidebarHome.href).pathname.replace(/\/home\/?$/, "");
+        const currentPath = window.location.pathname.replace(/\/$/, "");
+        const siteNav = document.createElement("nav");
+        siteNav.className = "site-top-nav";
+        siteNav.setAttribute("aria-label", "Website navigation");
+        [
+            { label: "Home", path: "/home" },
+            { label: "Help desk", path: "/help" },
+            { label: "Contact us", path: "/contact" }
+        ].forEach(({ label, path }) => {
+            const link = document.createElement("a");
+            link.className = "site-top-link";
+            link.href = `${appRoot}${path}`;
+            link.textContent = label;
+            if (currentPath === link.pathname) link.setAttribute("aria-current", "page");
+            siteNav.append(link);
+        });
+        breadcrumbs.after(siteNav);
+    }
+
     if (document.body.dataset.runLive === "true") {
         window.setTimeout(() => window.location.reload(), 5000);
     }
@@ -15,10 +63,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const menuToggle = document.querySelector("[data-menu-toggle]");
     const sidebar = document.querySelector("[data-sidebar]");
+    const sidebarScrim = document.querySelector("[data-sidebar-close]");
     if (menuToggle && sidebar) {
-        menuToggle.addEventListener("click", () => {
-            const open = sidebar.classList.toggle("sidebar-open");
+        const setSidebarOpen = (open) => {
+            sidebar.classList.toggle("sidebar-open", open);
+            if (sidebarScrim) sidebarScrim.hidden = !open;
             menuToggle.setAttribute("aria-expanded", String(open));
+            menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+            document.body.classList.toggle("sidebar-visible", open);
+            if (open) sidebar.querySelector("a")?.focus();
+        };
+        menuToggle.addEventListener("click", () => setSidebarOpen(!sidebar.classList.contains("sidebar-open")));
+        sidebarScrim?.addEventListener("click", () => setSidebarOpen(false));
+        sidebar.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setSidebarOpen(false)));
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && sidebar.classList.contains("sidebar-open")) {
+                setSidebarOpen(false);
+                menuToggle.focus();
+            }
         });
     }
 

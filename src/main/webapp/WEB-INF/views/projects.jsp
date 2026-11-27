@@ -10,14 +10,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app.css?v=20261010-polish2">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app.css?v=20261127-auth-recovery1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/redesign.css?v=20261127-chat-refine2">
 </head>
 <body class="app-page">
 <div class="app-shell">
     <%@ include file="fragments/sidebar.jspf" %>
     <main class="main-content">
         <header class="topbar">
-            <button class="mobile-menu" type="button" data-menu-toggle aria-label="Toggle navigation"><span class="menu-glyph" aria-hidden="true"></span></button>
+            <button class="mobile-menu" type="button" data-menu-toggle aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open navigation"><span class="menu-glyph" aria-hidden="true"></span></button>
             <div class="breadcrumbs"><span>Workspace</span><span class="crumb-divider">/</span><strong>Projects</strong></div>
             <div class="topbar-actions"><span class="environment-pill"><span></span> LOCAL WORKSPACE</span><button class="icon-button notification-trigger" type="button" data-notification-toggle aria-expanded="false" aria-controls="notification-panel" aria-label="Notifications" title="Notifications"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M15.5 8a5.5 5.5 0 0 0-11 0c0 6-2 6-2 7.5h15C17.5 14 15.5 14 15.5 8ZM8 18h4"/></svg><span class="notification-badge" data-notification-badge hidden></span></button><button type="button" class="top-avatar account-menu-trigger" data-account-menu-toggle aria-expanded="false" aria-controls="account-menu-panel" aria-label="Open account menu" title="Account menu"><span data-profile-initials><c:out value="${initials}"/></span><img class="profile-photo-image" data-profile-photo alt="" hidden></button></div>
         </header>
@@ -122,6 +122,6 @@
         </div>
     </main>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js?v=20261008-photo-menu4" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=20261127-chat-refine2" defer></script>
 </body>
 </html>

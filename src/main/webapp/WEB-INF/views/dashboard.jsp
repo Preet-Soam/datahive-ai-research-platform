@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app.css?v=20261010-polish2">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/app.css?v=20261127-auth-recovery1"><link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/redesign.css?v=20261127-chat-refine2">
 </head>
 <body class="app-page">
 <div class="app-shell">
@@ -18,7 +18,7 @@
 
     <main class="main-content">
         <header class="topbar">
-            <button class="mobile-menu" type="button" data-menu-toggle aria-label="Toggle navigation"><span class="menu-glyph" aria-hidden="true"></span></button>
+            <button class="mobile-menu" type="button" data-menu-toggle aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open navigation"><span class="menu-glyph" aria-hidden="true"></span></button>
             <div class="breadcrumbs"><span><c:choose><c:when test="${isAdmin}">Platform</c:when><c:otherwise>Workspace</c:otherwise></c:choose></span><span class="crumb-divider">/</span><strong><c:choose><c:when test="${isAdmin}">Overview</c:when><c:otherwise>Research overview</c:otherwise></c:choose></strong></div>
             <div class="topbar-actions">
                 <span class="environment-pill"><span></span> LOCAL WORKSPACE</span>
@@ -90,7 +90,7 @@
                         <div><p class="eyebrow">WORKSPACE TOOLS</p><h2>Continue your research</h2></div>
                         <span class="quiet-label">Quick links</span>
                     </div>
-                    <div class="dashboard-shortcuts"><a href="${pageContext.request.contextPath}/projects"><span class="shortcut-icon">PR</span><span><strong>Projects</strong><small>Create or open a workspace</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/datasets"><span class="shortcut-icon shortcut-green">DS</span><span><strong>Datasets</strong><small>Upload or inspect a CSV</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/experiments"><span class="shortcut-icon shortcut-purple">EX</span><span><strong>Experiments</strong><small>Train and review model runs</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/collaboration"><span class="shortcut-icon shortcut-green">CO</span><span><strong>Collaboration</strong><small>Manage project teams</small></span><b>-&gt;</b></a></div>
+                    <div class="dashboard-shortcuts"><a href="${pageContext.request.contextPath}/research"><span class="shortcut-icon">RS</span><span><strong>Research</strong><small>Follow a study from question to evidence</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/projects"><span class="shortcut-icon">PR</span><span><strong>Projects</strong><small>Create or open a workspace</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/datasets"><span class="shortcut-icon shortcut-green">DS</span><span><strong>Datasets</strong><small>Upload and inspect your data</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/model-lab"><span class="shortcut-icon shortcut-purple">ML</span><span><strong>Data Model Lab</strong><small>Preview data and test a local model</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/experiments"><span class="shortcut-icon shortcut-purple">EX</span><span><strong>Experiments</strong><small>Review training, metrics, and comparisons</small></span><b>-&gt;</b></a><a href="${pageContext.request.contextPath}/collaboration"><span class="shortcut-icon shortcut-green">CO</span><span><strong>Collaboration</strong><small>Manage project teams</small></span><b>-&gt;</b></a></div>
                 </article>
                 <article class="panel role-card">
                     <div class="role-card-badge"><c:choose><c:when test="${isAdmin}">A</c:when><c:otherwise>R</c:otherwise></c:choose></div>
@@ -135,7 +135,7 @@
                             </tbody></table></div>
                         </article>
                         <article class="panel dashboard-data-panel">
-                            <div class="panel-heading"><div><p class="eyebrow">MODEL TRAINING</p><h2>Recent training jobs</h2></div><a class="text-action" href="${pageContext.request.contextPath}/experiments">Open experiments -&gt;</a></div>
+                            <div class="panel-heading"><div><p class="eyebrow">AI MODEL TRAINING</p><h2>Recent training jobs</h2></div><a class="text-action" href="${pageContext.request.contextPath}/experiments">Open AI Training Lab -&gt;</a></div>
                             <div class="table-scroll"><table class="data-table"><thead><tr><th>EXPERIMENT</th><th>MODEL</th><th>STATUS</th><th>ACCURACY</th></tr></thead><tbody>
                                 <c:forEach var="run" items="${dashboardRuns}"><tr><td><a class="text-action" href="${pageContext.request.contextPath}/experiments?view=<c:out value='${run.id}'/>"><c:out value="${run.name}"/></a><br><span class="quiet-label"><c:out value="${run.datasetName}"/></span></td><td><c:out value="${run.modelName}"/></td><td><span class="status-badge status-<c:out value='${run.statusLabel}'/>"><span></span><c:out value="${run.statusLabel}"/></span><c:if test="${run.live}"><div class="mini-progress"><span style="width:<c:out value='${run.progress}'/>%"></span></div></c:if></td><td><c:out value="${run.accuracyPercent}"/></td></tr></c:forEach>
                                 <c:if test="${empty dashboardRuns}"><tr><td colspan="4"><div class="inline-empty">Training jobs and saved metrics will appear here.</div></td></tr></c:if>
@@ -158,6 +158,6 @@
         </div>
     </main>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js?v=20261008-photo-menu4" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=20261127-chat-refine2" defer></script>
 </body>
 </html>
