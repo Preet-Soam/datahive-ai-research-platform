@@ -83,17 +83,17 @@ function Install-TemurinJdk {
 try {
     Install-TemurinJdk
     Install-ApacheZip `
-        -Name 'apache-maven-3.10.0' `
-        -DownloadUrl 'https://dlcdn.apache.org/maven/maven-3/3.10.0/binaries/apache-maven-3.10.0-bin.zip' `
-        -ChecksumUrl 'https://dlcdn.apache.org/maven/maven-3/3.10.0/binaries/apache-maven-3.10.0-bin.zip.sha512' `
-        -InstallPath (Join-Path $toolsRoot 'apache-maven-3.10.0') `
-        -ArchiveRoot 'apache-maven-3.10.0'
+        -Name 'apache-maven-3.10.2' `
+        -DownloadUrl 'https://dlcdn.apache.org/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.zip' `
+        -ChecksumUrl 'https://downloads.apache.org/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.zip.sha512' `
+        -InstallPath (Join-Path $toolsRoot 'apache-maven-3.10.2') `
+        -ArchiveRoot 'apache-maven-3.10.2'
     Install-ApacheZip `
-        -Name 'apache-tomcat-10.1.60' `
-        -DownloadUrl 'https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60-windows-x64.zip' `
-        -ChecksumUrl 'https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.60/bin/apache-tomcat-10.1.60-windows-x64.zip.sha512' `
-        -InstallPath (Join-Path $toolsRoot 'apache-tomcat-10.1.60') `
-        -ArchiveRoot 'apache-tomcat-10.1.60'
+        -Name 'apache-tomcat-10.1.62' `
+        -DownloadUrl 'https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.62/bin/apache-tomcat-10.1.62-windows-x64.zip' `
+        -ChecksumUrl 'https://dlcdn.apache.org/tomcat/tomcat-10/v10.1.62/bin/apache-tomcat-10.1.62-windows-x64.zip.sha512' `
+        -InstallPath (Join-Path $toolsRoot 'apache-tomcat-10.1.62') `
+        -ArchiveRoot 'apache-tomcat-10.1.62'
 } catch {
     Write-Error "DataHive setup failed: $($_.Exception.Message)"
     exit 1
