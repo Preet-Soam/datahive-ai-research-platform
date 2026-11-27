@@ -1,0 +1,9 @@
+<footer class="public-footer">
+    <div class="public-footer-main">
+        <div class="public-footer-brand"><a class="public-brand" href="${pageContext.request.contextPath}/home"><span class="public-brand-mark"><img src="${pageContext.request.contextPath}/assets/images/datahive-mark.svg" alt="" aria-hidden="true"></span><span>data<span>hive</span></span></a><p>A clear, collaborative workspace for thoughtful AI research.</p></div>
+        <div class="public-footer-links"><strong>Explore</strong><a href="${pageContext.request.contextPath}/home#platform">Platform</a><a href="${pageContext.request.contextPath}/home#workflow">How it works</a><a href="${pageContext.request.contextPath}/contributions">Team contributions</a></div>
+        <div class="public-footer-links"><strong>Support</strong><a href="${pageContext.request.contextPath}/help">Help desk</a><a href="${pageContext.request.contextPath}/contact">Contact us</a></div>
+        <div class="public-footer-links"><strong>Your workspace</strong><c:choose><c:when test="${signedIn}"><a href="${pageContext.request.contextPath}/app">Return to workspace</a><a href="${pageContext.request.contextPath}/profile">Account settings</a></c:when><c:otherwise><a href="${pageContext.request.contextPath}/login">Sign in</a><a href="${pageContext.request.contextPath}/register">Create an account</a></c:otherwise></c:choose></div>
+    </div>
+    <div class="public-footer-bottom"><span>&copy; <%= java.time.Year.now() %> DataHive</span><span>Built for transparent, organized research.</span></div>
+</footer>

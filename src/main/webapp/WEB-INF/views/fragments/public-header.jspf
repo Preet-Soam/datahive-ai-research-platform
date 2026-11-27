@@ -1,0 +1,18 @@
+<header class="public-header">
+    <a class="public-brand" href="${pageContext.request.contextPath}/home" aria-label="DataHive home">
+        <span class="public-brand-mark"><img src="${pageContext.request.contextPath}/assets/images/datahive-mark.svg" alt="" aria-hidden="true"></span>
+        <span>data<span>hive</span></span>
+    </a>
+    <nav class="public-nav" aria-label="Main navigation">
+        <a href="${pageContext.request.contextPath}/home" class="<c:if test='${currentPage eq "home"}'>is-active</c:if>">Home</a>
+        <a href="${pageContext.request.contextPath}/home#platform">Platform</a>
+        <a href="${pageContext.request.contextPath}/home#workflow">How it works</a>
+        <a href="${pageContext.request.contextPath}/contributions" class="<c:if test='${currentPage eq "contributions"}'>is-active</c:if>">Team</a>
+        <a href="${pageContext.request.contextPath}/help" class="<c:if test='${currentPage eq "help"}'>is-active</c:if>">Help desk</a>
+        <a href="${pageContext.request.contextPath}/contact" class="<c:if test='${currentPage eq "contact"}'>is-active</c:if>">Contact</a>
+    </nav>
+    <div class="public-header-actions">
+        <c:choose><c:when test="${signedIn}"><span class="public-session-chip"><c:out value="${currentUser.fullName}"/></span><a class="public-login-link" href="${pageContext.request.contextPath}/app">Return to workspace</a></c:when><c:otherwise><a class="public-login-link" href="${pageContext.request.contextPath}/login">Sign in</a><a class="public-button public-button-small" href="${pageContext.request.contextPath}/register">Create account <span aria-hidden="true"></span></a></c:otherwise></c:choose>
+    </div>
+</header>
+<%@ include file="assistant-chat.jspf" %>

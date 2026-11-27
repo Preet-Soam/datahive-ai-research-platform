@@ -1,0 +1,28 @@
+<div class="assistant-widget" data-site-assistant data-context-root="${pageContext.request.contextPath}">
+    <button class="assistant-launcher" type="button" data-assistant-open aria-controls="datahive-assistant" aria-expanded="false" aria-label="Open the DataHive website assistant">
+        <span class="assistant-launcher-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 2 2.1 7.1L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.9z"/><path d="m19 15 1 2.5 2.5 1-2.5 1L19 22l-1-2.5-2.5-1 2.5-1z"/></svg></span>
+        <span>Ask DataHive</span><span class="assistant-launcher-dot" aria-hidden="true"></span>
+    </button>
+    <section class="assistant-panel" id="datahive-assistant" data-assistant-panel role="dialog" aria-modal="false" aria-labelledby="assistant-title" hidden>
+        <header class="assistant-header">
+            <span class="assistant-header-mark" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 2 2.1 7.1L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.9z"/><path d="M19 3v4m-2-2h4"/></svg></span>
+            <div><p class="assistant-eyebrow">DATAHIVE AI ASSISTANT</p><h2 id="assistant-title">How can I help?</h2><small>Research guide | Admin help | Local answers</small></div>
+            <button class="assistant-close" type="button" data-assistant-close aria-label="Close assistant"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+        </header>
+        <div class="assistant-messages" data-assistant-messages aria-live="polite" aria-relevant="additions text">
+            <article class="assistant-message assistant-message-bot"><p>Hi, I'm the local DataHive assistant. Ask a full question, combine topics, or ask a follow-up. I can guide you through the website, research workflow, model tests, hardware, admin tools, and support.</p></article>
+            <div class="assistant-suggestions" data-assistant-suggestions>
+                <button type="button" data-assistant-prompt="How do I start a research project?">Start a research project</button>
+                <button type="button" data-assistant-prompt="How can I test my trained model?">Test a trained model</button>
+                <button type="button" data-assistant-prompt="How do I share feedback or an improvement idea?">Send feedback or an idea</button>
+            </div>
+        </div>
+        <form class="assistant-compose" data-assistant-form>
+            <label class="visually-hidden" for="assistant-question">Ask the DataHive assistant</label>
+            <input id="assistant-question" name="question" type="text" maxlength="300" autocomplete="off" placeholder="Ask about DataHive..." required>
+            <button type="submit" aria-label="Send question"><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3 10h13M10 4l6 6-6 6"/></svg></button>
+        </form>
+        <footer class="assistant-footer"><span>Local knowledge search. Questions stay on this machine.</span><a href="${pageContext.request.contextPath}/help">Full help desk</a></footer>
+    </section>
+</div>
+<script src="${pageContext.request.contextPath}/assets/js/assistant-chat.js?v=20261127-chat-refine2" defer></script>
