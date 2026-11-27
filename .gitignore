@@ -29,3 +29,6 @@ replay_pid*
 /data/
 /uploads/
 .env
+presentation/~$*.pptx
+/presentation/
+/output/pdf/
