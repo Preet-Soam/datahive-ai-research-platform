@@ -182,19 +182,25 @@ public final class BinaryLogisticTrainer {
         }
 
         long[][] confusion = new long[2][2];
+        List<TrainingEvaluation.TestPrediction> testCases = new ArrayList<>();
+        int caseNumber = 1;
         for (int index : testRows) {
-            int predicted = sigmoid(dot(weights, x[index]) + bias) >= 0.5 ? 1 : 0;
+            double probability = sigmoid(dot(weights, x[index]) + bias);
+            int predicted = probability >= 0.5 ? 1 : 0;
             int actual = outcomes.get(index);
             confusion[actual][predicted]++;
+            if (testCases.size() < 100) testCases.add(new TrainingEvaluation.TestPrediction(caseNumber,
+                    orderedLabels.get(actual), orderedLabels.get(predicted), Math.max(probability, 1 - probability)));
+            caseNumber++;
         }
         int[] trainingClassCounts = new int[orderedLabels.size()];
         for (int index : trainRows) trainingClassCounts[outcomes.get(index)]++;
         TrainingEvaluation evaluation = TrainingEvaluation.from(orderedLabels, confusion,
-                trainingClassCounts, trainRows.size(), testRows.size());
+                trainingClassCounts, trainRows.size(), testRows.size(), testCases);
         progress.onProgress(95, "Evaluated " + testRows.size() + " held-out rows; positive class is '" + orderedLabels.get(1) + "'.");
         return new Result(evaluation.getAccuracy(), evaluation.getMacroPrecision(), evaluation.getMacroRecall(),
                 evaluation.getMacroF1(), trainRows.size(), testRows.size(), orderedLabels.get(1), featureNames,
-                evaluation);
+                evaluation, weights.length + 1L);
     }
 
     private static double dot(double[] left, double[] right) {
@@ -210,5 +216,11 @@ public final class BinaryLogisticTrainer {
     @FunctionalInterface public interface ProgressListener { void onProgress(int progress, String message) throws IOException; }
     public record Result(double accuracy, double precision, double recall, double f1, int trainRows,
                          int testRows, String positiveClass, List<String> features,
-                         TrainingEvaluation evaluation) { }
+                         TrainingEvaluation evaluation, long parameterCount) {
+        public Result(double accuracy, double precision, double recall, double f1, int trainRows,
+                      int testRows, String positiveClass, List<String> features, TrainingEvaluation evaluation) {
+            this(accuracy, precision, recall, f1, trainRows, testRows, positiveClass, features, evaluation,
+                    features == null ? 0 : features.size() + 1L);
+        }
+    }
 }

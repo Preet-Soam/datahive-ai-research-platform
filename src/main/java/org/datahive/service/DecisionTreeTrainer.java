@@ -89,20 +89,25 @@ public final class DecisionTreeTrainer {
         progress.onProgress(85, "Fit a depth-limited decision tree using Gini impurity.");
 
         long[][] confusion = new long[prepared.labels().size()][prepared.labels().size()];
+        List<TrainingEvaluation.TestPrediction> testCases = new ArrayList<>();
+        int caseNumber = 1;
         for (int index : testIndexes) {
             int prediction = predict(root, values[index]);
             int actual = labels[index];
             confusion[actual][prediction]++;
+            if (testCases.size() < 100) testCases.add(new TrainingEvaluation.TestPrediction(caseNumber,
+                    prepared.labels().get(actual), prepared.labels().get(prediction), confidence(root, values[index])));
+            caseNumber++;
         }
         int[] trainingClassCounts = new int[prepared.labels().size()];
         for (int index : trainIndexes) trainingClassCounts[labels[index]]++;
         TrainingEvaluation evaluation = TrainingEvaluation.from(prepared.labels(), confusion,
-                trainingClassCounts, trainIndexes.size(), testIndexes.size());
+                trainingClassCounts, trainIndexes.size(), testIndexes.size(), testCases);
         progress.onProgress(95, "Evaluated held-out rows with macro-averaged classification metrics.");
         return new BinaryLogisticTrainer.Result(evaluation.getAccuracy(),
                 evaluation.getMacroPrecision(), evaluation.getMacroRecall(), evaluation.getMacroF1(),
                 trainIndexes.size(), testIndexes.size(), "Macro average (" + prepared.labels().size() + " classes)",
-                prepared.featureNames(), evaluation);
+                prepared.featureNames(), evaluation, parameterCount(root, prepared.labels().size()));
     }
 
     private static Prepared prepare(CsvProfiler.Table table, String targetName,
@@ -159,7 +164,7 @@ public final class DecisionTreeTrainer {
                              int depth, int classCount) {
         int majority = majority(labels, rows, classCount);
         if (depth >= MAX_DEPTH || rows.size() < MIN_LEAF_ROWS * 2 || pure(labels, rows)) {
-            return Node.leaf(majority);
+            return Node.leaf(majority, confidence(labels, rows, majority));
         }
         Split best = null;
         double parentImpurity = impurity(labels, rows, classCount);
@@ -187,15 +192,15 @@ public final class DecisionTreeTrainer {
                 }
             }
         }
-        if (best == null || best.gain() <= 1e-12) return Node.leaf(majority);
+        if (best == null || best.gain() <= 1e-12) return Node.leaf(majority, confidence(labels, rows, majority));
         List<Integer> left = new ArrayList<>();
         List<Integer> right = new ArrayList<>();
         for (int index : rows) {
             if (values[index][best.feature()] <= best.threshold()) left.add(index);
             else right.add(index);
         }
-        if (left.size() < MIN_LEAF_ROWS || right.size() < MIN_LEAF_ROWS) return Node.leaf(majority);
-        return new Node(best.feature(), best.threshold(), majority,
+        if (left.size() < MIN_LEAF_ROWS || right.size() < MIN_LEAF_ROWS) return Node.leaf(majority, confidence(labels, rows, majority));
+        return new Node(best.feature(), best.threshold(), majority, 1,
                 grow(values, labels, left, depth + 1, classCount),
                 grow(values, labels, right, depth + 1, classCount));
     }
@@ -225,6 +230,23 @@ public final class DecisionTreeTrainer {
         return current.prediction();
     }
 
+    private static double confidence(Node node, double[] values) {
+        Node current = node;
+        while (!current.leaf()) current = values[current.feature()] <= current.threshold()
+                ? current.left() : current.right();
+        return current.confidence();
+    }
+
+    /** Counts split thresholds and the class-score slots on each leaf. */
+    private static long parameterCount(Node node, int classCount) {
+        return node.leaf() ? classCount : 1L + parameterCount(node.left(), classCount) + parameterCount(node.right(), classCount);
+    }
+
+    private static double confidence(int[] labels, List<Integer> rows, int prediction) {
+        long matches = rows.stream().filter(row -> labels[row] == prediction).count();
+        return rows.isEmpty() ? 0 : matches / (double) rows.size();
+    }
+
     private static double impurity(int[] counts, int total) {
         if (total == 0) return 0;
         double sum = 0;
@@ -248,8 +270,8 @@ public final class DecisionTreeTrainer {
     private record PreparedRow(String label, double[] features) { }
     private record Prepared(List<PreparedRow> rows, List<String> labels, List<String> featureNames) { }
     private record Split(int feature, double threshold, double gain) { }
-    private record Node(int feature, double threshold, int prediction, Node left, Node right) {
-        private static Node leaf(int prediction) { return new Node(-1, 0, prediction, null, null); }
+    private record Node(int feature, double threshold, int prediction, double confidence, Node left, Node right) {
+        private static Node leaf(int prediction, double confidence) { return new Node(-1, 0, prediction, confidence, null, null); }
         private boolean leaf() { return left == null; }
     }
 }
