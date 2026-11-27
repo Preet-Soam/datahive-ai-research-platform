@@ -15,7 +15,7 @@ import org.datahive.model.Role;
 import java.io.IOException;
 import java.util.UUID;
 
-@WebFilter(urlPatterns = {"/app", "/logout", "/projects", "/datasets", "/admin", "/profile", "/experiments", "/collaboration"})
+@WebFilter(urlPatterns = {"/app", "/logout", "/projects", "/datasets", "/admin", "/profile", "/experiments", "/collaboration", "/research", "/model-lab", "/compute-status"})
 public final class AuthFilter implements Filter {
     public static final String USER_SESSION_KEY = "datahiveUser";
     public static final String CSRF_SESSION_KEY = "csrfToken";
