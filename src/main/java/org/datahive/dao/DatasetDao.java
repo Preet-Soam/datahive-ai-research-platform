@@ -18,7 +18,7 @@ import java.util.Optional;
 
 public final class DatasetDao {
     private static final String DATASET_COLUMNS = "d.id, d.project_id, p.title AS project_title, d.name, " +
-            "d.description, d.original_filename, d.stored_filename, d.file_size_bytes, d.row_count, " +
+            "d.description, d.original_filename, d.data_format, d.stored_filename, d.file_size_bytes, d.row_count, " +
             "d.column_count, u.full_name AS uploaded_by_name, d.uploaded_by AS uploaded_by_id ";
 
     public List<Dataset> findVisibleTo(User user) throws SQLException {
@@ -58,7 +58,7 @@ public final class DatasetDao {
         }
     }
 
-    public long create(long projectId, String name, String description, String originalFilename,
+    public long create(long projectId, String name, String description, String originalFilename, String dataFormat,
                        String storedFilename, long fileSize, long uploadedBy, CsvProfiler.Profile profile)
             throws SQLException {
         try (Connection connection = Database.getConnection()) {
@@ -66,18 +66,19 @@ public final class DatasetDao {
             try {
                 long datasetId;
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "INSERT INTO datasets (project_id, name, description, original_filename, stored_filename, " +
-                                "file_size_bytes, row_count, column_count, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO datasets (project_id, name, description, original_filename, data_format, stored_filename, " +
+                                "file_size_bytes, row_count, column_count, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         Statement.RETURN_GENERATED_KEYS)) {
                     statement.setLong(1, projectId);
                     statement.setString(2, name);
                     statement.setString(3, description);
                     statement.setString(4, originalFilename);
-                    statement.setString(5, storedFilename);
-                    statement.setLong(6, fileSize);
-                    statement.setLong(7, profile.rowCount());
-                    statement.setInt(8, profile.columnCount());
-                    statement.setLong(9, uploadedBy);
+                    statement.setString(5, dataFormat);
+                    statement.setString(6, storedFilename);
+                    statement.setLong(7, fileSize);
+                    statement.setLong(8, profile.rowCount());
+                    statement.setInt(9, profile.columnCount());
+                    statement.setLong(10, uploadedBy);
                     statement.executeUpdate();
                     try (ResultSet keys = statement.getGeneratedKeys()) {
                         if (!keys.next()) throw new SQLException("Dataset ID was not returned");
@@ -195,7 +196,7 @@ public final class DatasetDao {
     private static Dataset map(ResultSet result, List<ColumnProfile> columns) throws SQLException {
         return new Dataset(result.getLong("id"), result.getLong("project_id"), result.getString("project_title"),
                 result.getString("name"), result.getString("description"), result.getString("original_filename"),
-                result.getString("stored_filename"), result.getLong("file_size_bytes"), result.getLong("row_count"),
+                result.getString("data_format"), result.getString("stored_filename"), result.getLong("file_size_bytes"), result.getLong("row_count"),
                 result.getInt("column_count"), result.getString("uploaded_by_name"),
                 result.getLong("uploaded_by_id"), columns);
     }

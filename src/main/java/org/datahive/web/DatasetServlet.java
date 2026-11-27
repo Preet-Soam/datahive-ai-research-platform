@@ -17,6 +17,7 @@ import org.datahive.model.Role;
 import org.datahive.model.User;
 import org.datahive.service.CsvProfiler;
 import org.datahive.service.ActivityLogger;
+import org.datahive.service.TabularDataIngestor;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,6 +41,7 @@ public final class DatasetServlet extends HttpServlet {
     private final DatasetDao datasetDao = new DatasetDao();
     private final ProjectDao projectDao = new ProjectDao();
     private final CsvProfiler csvProfiler = new CsvProfiler();
+    private final TabularDataIngestor dataIngestor = new TabularDataIngestor();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -108,6 +110,7 @@ public final class DatasetServlet extends HttpServlet {
         }
 
         Path storedPath = null;
+        Path incomingPath = null;
         try {
             long projectId = positiveId(request.getParameter("projectId"));
             Project project = projectDao.findVisibleById(projectId, user).orElse(null);
@@ -122,30 +125,29 @@ public final class DatasetServlet extends HttpServlet {
                 return;
             }
             String originalFilename = safeOriginalFilename(file.getSubmittedFileName());
-            if (originalFilename.isBlank() || !originalFilename.toLowerCase(Locale.ROOT).endsWith(".csv")) {
-                response.sendRedirect(request.getContextPath() + "/datasets?error=format");
-                return;
-            }
+            if (originalFilename.isBlank()) originalFilename = "uploaded-data";
 
             String storedFilename = UUID.randomUUID().toString().replace("-", "") + ".csv";
             Path uploadRoot = uploadRoot();
             Files.createDirectories(uploadRoot);
             storedPath = uploadRoot.resolve(storedFilename).normalize();
-            if (!storedPath.startsWith(uploadRoot)) {
+            incomingPath = uploadRoot.resolve(UUID.randomUUID().toString().replace("-", "") + ".upload").normalize();
+            if (!storedPath.startsWith(uploadRoot) || !incomingPath.startsWith(uploadRoot)) {
                 response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid upload path");
                 return;
             }
             try (InputStream input = file.getInputStream()) {
-                Files.copy(input, storedPath, StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(input, incomingPath, StandardCopyOption.REPLACE_EXISTING);
             }
 
             CsvProfiler.Profile profile;
+            String dataFormat;
             try {
+                dataFormat = dataIngestor.normalize(incomingPath, storedPath, originalFilename);
                 profile = csvProfiler.inspect(storedPath);
-            } catch (IOException invalidCsv) {
+            } catch (IOException invalidData) {
                 deleteStored(storedPath);
-                response.sendRedirect(request.getContextPath()
-                        + "/datasets?error=" + csvErrorCode(invalidCsv));
+                response.sendRedirect(request.getContextPath() + "/datasets?error=data");
                 return;
             }
             String name = clean(request.getParameter("name"));
@@ -158,20 +160,22 @@ public final class DatasetServlet extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/datasets?error=validation");
                 return;
             }
-            long datasetId = datasetDao.create(projectId, name, description, originalFilename, storedFilename,
+            long datasetId = datasetDao.create(projectId, name, description, originalFilename, dataFormat, storedFilename,
                     file.getSize(), user.getId(), profile);
             ActivityLogger.record(user, "DATASET_UPLOADED", "Dataset", datasetId,
-                    "Uploaded dataset '" + name + "' to project '" + project.getTitle() + "' (" + profile.rowCount() + " rows, " + profile.columnCount() + " columns).");
+                    "Uploaded " + dataFormat + " dataset '" + name + "' to project '" + project.getTitle() + "' (" + profile.rowCount() + " rows, " + profile.columnCount() + " columns).");
             response.sendRedirect(request.getContextPath() + "/datasets?notice=uploaded");
         } catch (NumberFormatException exception) {
             deleteStored(storedPath);
             response.sendRedirect(request.getContextPath() + "/datasets?error=project");
         } catch (IOException exception) {
             deleteStored(storedPath);
-            response.sendRedirect(request.getContextPath() + "/datasets?error=csv");
+            response.sendRedirect(request.getContextPath() + "/datasets?error=data");
         } catch (SQLException exception) {
             deleteStored(storedPath);
             throw new ServletException("Could not store the uploaded dataset", exception);
+        } finally {
+            deleteStored(incomingPath);
         }
     }
 

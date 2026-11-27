@@ -160,7 +160,7 @@ public final class DatabaseInitializer implements ServletContextListener {
                 CsvProfiler.Profile profile = new CsvProfiler().inspect(file);
                 new DatasetDao().create(projectId, "Synthetic churn baseline",
                         "Deterministically generated example data for demonstrating profiling and binary classification.",
-                        "synthetic_churn.csv", storedName, Files.size(file), researcherId, profile);
+                        "synthetic_churn.csv", "CSV", storedName, Files.size(file), researcherId, profile);
                 markSetting(connection, "demo_binary_dataset_seeded", "true");
             } catch (SQLException | IOException | RuntimeException exception) {
                 Files.deleteIfExists(file);

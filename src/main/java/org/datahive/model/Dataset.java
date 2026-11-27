@@ -9,6 +9,7 @@ public final class Dataset {
     private final String name;
     private final String description;
     private final String originalFilename;
+    private final String dataFormat;
     private final String storedFilename;
     private final long fileSizeBytes;
     private final long rowCount;
@@ -18,7 +19,7 @@ public final class Dataset {
     private final List<ColumnProfile> columns;
 
     public Dataset(long id, long projectId, String projectTitle, String name, String description,
-                   String originalFilename, String storedFilename, long fileSizeBytes, long rowCount,
+                   String originalFilename, String dataFormat, String storedFilename, long fileSizeBytes, long rowCount,
                    int columnCount, String uploadedByName, long uploadedById, List<ColumnProfile> columns) {
         this.id = id;
         this.projectId = projectId;
@@ -26,6 +27,7 @@ public final class Dataset {
         this.name = name;
         this.description = description;
         this.originalFilename = originalFilename;
+        this.dataFormat = dataFormat;
         this.storedFilename = storedFilename;
         this.fileSizeBytes = fileSizeBytes;
         this.rowCount = rowCount;
@@ -41,6 +43,7 @@ public final class Dataset {
     public String getName() { return name; }
     public String getDescription() { return description; }
     public String getOriginalFilename() { return originalFilename; }
+    public String getDataFormat() { return dataFormat; }
     public String getStoredFilename() { return storedFilename; }
     public long getFileSizeBytes() { return fileSizeBytes; }
     public long getRowCount() { return rowCount; }

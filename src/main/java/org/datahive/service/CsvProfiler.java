@@ -20,9 +20,13 @@ public final class CsvProfiler {
     public static final long MAX_ROWS = 50_000;
 
     public Profile inspect(Path path) throws IOException {
+        return inspect(path, ',');
+    }
+
+    public Profile inspect(Path path, char delimiter) throws IOException {
         try (PushbackReader reader = new PushbackReader(
                 Files.newBufferedReader(path, StandardCharsets.UTF_8), 2)) {
-            List<String> header = readRecord(reader);
+            List<String> header = readRecord(reader, delimiter);
             if (header == null || header.isEmpty()) {
                 throw new IOException("The CSV file is empty");
             }
@@ -41,7 +45,7 @@ public final class CsvProfiler {
 
             long rows = 0;
             List<String> record;
-            while ((record = readRecord(reader)) != null) {
+            while ((record = readRecord(reader, delimiter)) != null) {
                 if (record.size() != columns.size()) {
                     throw new IOException("Every data row must have the same number of values as the header");
                 }
@@ -62,16 +66,20 @@ public final class CsvProfiler {
 
     /** Reads a bounded table for a training run; the existing upload limits also cap memory use. */
     public Table readTable(Path path) throws IOException {
+        return readTable(path, ',');
+    }
+
+    public Table readTable(Path path, char delimiter) throws IOException {
         try (PushbackReader reader = new PushbackReader(
                 Files.newBufferedReader(path, StandardCharsets.UTF_8), 2)) {
-            List<String> header = readRecord(reader);
+            List<String> header = readRecord(reader, delimiter);
             if (header == null || header.isEmpty()) throw new IOException("The CSV file is empty");
             if (header.get(0).startsWith("\uFEFF")) header.set(0, header.get(0).substring(1));
             if (header.size() > MAX_COLUMNS) throw new IOException("The CSV has too many columns");
             validateHeaders(header);
             List<List<String>> rows = new ArrayList<>();
             List<String> row;
-            while ((row = readRecord(reader)) != null) {
+            while ((row = readRecord(reader, delimiter)) != null) {
                 if (rows.size() >= MAX_ROWS) throw new IOException("The CSV has too many rows for a training run");
                 if (row.size() > header.size()) throw new IOException("A CSV row has more values than the header");
                 List<String> padded = new ArrayList<>(header.size());
@@ -100,7 +108,7 @@ public final class CsvProfiler {
         }
     }
 
-    private static List<String> readRecord(PushbackReader reader) throws IOException {
+    private static List<String> readRecord(PushbackReader reader, char delimiter) throws IOException {
         List<String> fields = new ArrayList<>();
         StringBuilder field = new StringBuilder();
         boolean inQuotes = false;
@@ -141,7 +149,7 @@ public final class CsvProfiler {
             }
 
             if (quoteClosed) {
-                if (character == ',') {
+                if (character == delimiter) {
                     fields.add(field.toString());
                     field.setLength(0);
                     quoteClosed = false;
@@ -163,7 +171,7 @@ public final class CsvProfiler {
                     throw new IOException("A quote appeared inside an unquoted CSV field");
                 }
                 inQuotes = true;
-            } else if (character == ',') {
+            } else if (character == delimiter) {
                 fields.add(field.toString());
                 field.setLength(0);
             } else if (character == '\n' || character == '\r') {
@@ -220,7 +228,7 @@ public final class CsvProfiler {
             anyValue = true;
             distinct.add(value);
             if (samples.size() < 4 && samples.stream().noneMatch(value::equals)) {
-                samples.add(value.length() > 42 ? value.substring(0, 39) + "…" : value);
+                samples.add(value.length() > 42 ? value.substring(0, 39) + "..." : value);
             }
             String normalized = value.toLowerCase(Locale.ROOT);
             allBoolean &= normalized.equals("true") || normalized.equals("false") || normalized.equals("yes") || normalized.equals("no");
@@ -239,7 +247,7 @@ public final class CsvProfiler {
         private ColumnProfile toProfile() {
             String type = !anyValue ? "EMPTY" : allBoolean ? "BOOLEAN" : allInteger ? "INTEGER" :
                     allDecimal ? "DECIMAL" : "TEXT";
-            return new ColumnProfile(name, type, missing, distinct.size(), String.join(" · ", samples));
+            return new ColumnProfile(name, type, missing, distinct.size(), String.join("  |  ", samples));
         }
     }
 }

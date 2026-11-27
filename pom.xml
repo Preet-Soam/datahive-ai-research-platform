@@ -18,6 +18,9 @@
         <jakarta.servlet.version>6.0.0</jakarta.servlet.version>
         <jakarta.tags.version>3.0.0</jakarta.tags.version>
         <h2.version>2.4.240</h2.version>
+        <poi.version>5.4.1</poi.version>
+        <jackson.version>2.18.3</jackson.version>
+        <jocl.version>2.0.6</jocl.version>
     </properties>
 
     <dependencies>
@@ -42,6 +45,21 @@
             <artifactId>h2</artifactId>
             <version>${h2.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jocl</groupId>
+            <artifactId>jocl</artifactId>
+            <version>${jocl.version}</version>
         </dependency>
     </dependencies>
 
